@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teleprompter · Novena Día 3 · La Fe</title>
+<style>
+:root{--bg:#0d0d12;--panel:#17171f;--txt:#f5f1e8;--dim:#8a8795;--gold:#f2c14e;--s:#7fd3ff;--v:#ffb6c1;--kids:#9ff59a;--act:#c9b8ff;--fs:56px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 18px;background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0 8px 0 0;color:var(--gold);font-weight:700}
+button{background:#2a2a36;color:var(--txt);border:0;border-radius:10px;padding:10px 16px;font-size:16px;cursor:pointer;font-family:inherit}
+button:hover{background:#383848}
+button.big{background:var(--gold);color:#16130a;font-weight:800;font-size:20px;padding:12px 28px}
+#time{font-variant-numeric:tabular-nums;font-size:18px;min-width:130px}
+#bar{flex:1;min-width:200px;height:12px;background:#2a2a36;border-radius:6px;cursor:pointer}
+#fill{height:100%;width:0;background:var(--gold);border-radius:6px}
+label{font-size:14px;color:var(--dim);display:flex;align-items:center;gap:8px}
+#err{color:#ff8a8a;font-size:14px;width:100%}
+main{display:grid;grid-template-columns:1fr 340px;gap:18px;padding:18px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}aside{position:static!important;max-height:none!important}}
+#stage{display:flex;flex-direction:column;gap:16px;min-width:0}
+#scene{color:var(--dim);font-size:16px;letter-spacing:.08em;text-transform:uppercase}
+#now{background:var(--panel);border-radius:18px;padding:30px 34px;min-height:300px;display:flex;flex-direction:column;justify-content:center}
+.who{font-size:20px;font-weight:700;margin-bottom:12px;text-transform:uppercase;letter-spacing:.06em}
+.txt{font-size:var(--fs);line-height:1.22}
+.badge{display:inline-block;background:var(--gold);color:#16130a;border-radius:8px;padding:3px 10px;font-size:15px;font-weight:800;margin-left:12px;vertical-align:middle;letter-spacing:.02em}
+.k-S .who{color:var(--s)}
+.k-V .who{color:var(--v)}
+.k-actor .who{color:var(--act)}
+.k-kids .who{color:var(--kids)}
+.k-kids .txt{text-transform:uppercase;font-weight:800;color:var(--kids)}
+.k-act .who{color:var(--dim)}
+.k-act .txt{font-style:italic;color:#d8d4de;font-size:calc(var(--fs)*.72)}
+.k-bib .who,.k-fx .who{color:var(--gold)}
+.k-bib .txt{font-size:calc(var(--fs)*.6);color:#e9d9a6}
+#countdown{color:var(--gold);font-size:20px;font-weight:700}
+#next{display:flex;flex-direction:column;gap:10px}
+.nx{background:#131319;border-radius:12px;padding:12px 16px;opacity:.7;font-size:calc(var(--fs)*.42);line-height:1.25}
+.nx b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.panel{background:var(--panel);border-radius:18px;padding:16px}
+h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+#board{display:flex;flex-wrap:wrap;gap:8px}
+#board button{font-size:14px;padding:8px 12px;background:#1f2a22}
+#board button:hover{background:#2c3c2f}
+aside{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;padding:10px}
+.sc{margin:14px 6px 6px;color:var(--gold);font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.row{padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px;line-height:1.3;color:#cfcbd6}
+.row:hover{background:#242431}
+.row.on{background:var(--gold);color:#16130a;font-weight:600}
+.row .t{font-variant-numeric:tabular-nums;color:var(--dim);margin-right:8px;font-size:12px}
+.row.on .t{color:#3a2f0a}
+.hint{font-size:13px;color:var(--dim);line-height:1.5}
+</style>
+</head>
+<body>
+<audio id="audio" preload="auto" src="audio/novena_master.mp3"></audio>
+
+<header>
+  <h1>Novena · Día 3 · La Fe</h1>
+  <button class="big" id="playBtn">▶ Play</button>
+  <button id="restartBtn" title="Volver al inicio">⏮ Inicio</button>
+  <button id="backBtn" title="Atrás 5 s">−5 s</button>
+  <button id="fwdBtn" title="Adelante 5 s">+5 s</button>
+  <span id="time">0:00 / 18:00</span>
+  <div id="bar"><div id="fill"></div></div>
+  <label>Letra <input type="range" id="fsz" min="30" max="110" value="56"></label>
+  <button id="fsBtn" title="Pantalla completa">⛶ Pantalla completa</button>
+  <div id="err"></div>
+</header>
+
+<main>
+  <section id="stage">
+    <div id="scene"></div>
+    <div id="now"></div>
+    <div id="countdown"></div>
+    <div id="next"></div>
+    <div class="panel">
+      <h2>Efectos sueltos (por si hace falta repetir uno)</h2>
+      <div id="board"></div>
+      <p class="hint">Atajos: Espacio = play/pausa · ← → = 5 s · Clic en una línea de la derecha = saltar a esa parte. La pista ya trae todos los efectos en su momento.</p>
+    </div>
+  </section>
+
+  <aside class="panel" id="list"></aside>
+</main>
+
+<script>
+const LINES = [{"t": 0, "kind": "act", "who": null, "text": "Oración inicial. Dirige Katherine, Mariana Narváez o Mariana Macías. Los niños repiten frase por frase. Santi y Valery se ubican a los lados del escenario.", "fx": "VILLANCICO suave"}, {"t": 30, "kind": "act", "who": null, "text": "Música suave de noche. José está dormido en el piso, a un lado del escenario. María está sentada cerca.", "fx": "PISTA 1 · noche"}, {"t": 33, "kind": "S", "who": "Santi", "text": "¡Buenas noches, niños! Hoy no les vamos a contar una historia… ¡ustedes van a viajar con nosotros!", "fx": null}, {"t": 45, "kind": "V", "who": "Valery", "text": "Esta es la historia de José y María. Una noche, mientras José dormía…", "fx": null}, {"t": 60, "kind": "act", "who": null, "text": "Entra el ángel despacio y se para junto a José. Sube un poco la música.", "fx": "FX campanita"}, {"t": 63, "kind": "actor", "who": "Ángel", "text": "José, no tengas miedo. María va a tener un bebé que viene de Dios. Se va a llamar Jesús, y va a salvar a su pueblo.", "fx": null}, {"t": 88, "kind": "act", "who": null, "text": "El ángel sale. José se despierta asustado, mira a todos lados y luego sonríe.", "fx": "FX despertar"}, {"t": 98, "kind": "S", "who": "Santi", "text": "Y José, aunque no entendía todo, hizo lo que Dios le dijo. ¡Eso es fe!", "fx": null}, {"t": 110, "kind": "act", "who": null, "text": "Entra el burrito cargando la caja NO ABRIR en la espalda. Hace payasadas: se cae, se levanta, se sacude.", "fx": "FX boing"}, {"t": 118, "kind": "V", "who": "Valery", "text": "Dios les hizo una promesa muy grande. Esta caja es esa promesa. Todavía no se puede abrir… pero la vamos a llevar todo el camino.", "fx": null}, {"t": 138, "kind": "S", "who": "Santi", "text": "Les voy a enseñar dos señas. Brazos arriba: pueden gritar. Puño cerrado: silencio. Ahora, cuando yo diga \"¿Ustedes confían?\", ustedes gritan bien duro. ¿Listos? ¿Ustedes confían?", "fx": null}, {"t": 152, "kind": "kids", "who": "Niños", "text": "¡CONFÍO!", "fx": null}, {"t": 160, "kind": "kids", "who": "Niños", "text": "¡CONFÍO!", "fx": null}, {"t": 168, "kind": "act", "who": null, "text": "Repetir 2 o 3 veces, cada vez más duro. Luego puño cerrado para bajar el ruido.", "fx": null}, {"t": 176, "kind": "act", "who": null, "text": "Puño cerrado: silencio.", "fx": "FX silencio"}, {"t": 182, "kind": "bib", "who": null, "text": "Base bíblica: Mateo 1:20-21 y 1:24.", "fx": null}, {"t": 210, "kind": "act", "who": null, "text": "Camino. María, José y el burrito caminan despacio por el escenario. Sin música: solo pasos.", "fx": null}, {"t": 213, "kind": "V", "who": "Valery", "text": "El rey mandó que todos fueran a su pueblo a registrarse. Y José y María tuvieron que caminar muchísimo hasta Belén.", "fx": null}, {"t": 228, "kind": "S", "who": "Santi", "text": "Pero María ya estaba a punto de tener a su bebé… y necesitaban un lugar para dormir.", "fx": null}, {"t": 238, "kind": "V", "who": "Valery", "text": "Les voy a enseñar el segundo grito. Cuando alguien diga \"¡No hay cupo!\", ustedes responden \"¡PERO DIOS TIENE UN PLAN!\". ¡Practiquemos!", "fx": null}, {"t": 252, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 262, "kind": "act", "who": null, "text": "Puerta 1. José toca la puerta. Toc, toc, toc.", "fx": "FX toc"}, {"t": 268, "kind": "actor", "who": "Posadero 1", "text": "¿Quién es a esta hora? ¡NO HAY CUPO!", "fx": "FX portazo"}, {"t": 276, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 282, "kind": "act", "who": null, "text": "El burrito se asusta y se esconde detrás de María.", "fx": "FX rebuzno"}, {"t": 290, "kind": "act", "who": null, "text": "Puerta 2. José toca otra vez.", "fx": "FX toc"}, {"t": 294, "kind": "actor", "who": "Posadero 2", "text": "Déjeme reviso… mmm… ¡NO HAY CUPO!", "fx": "FX portazo"}, {"t": 301, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 308, "kind": "act", "who": null, "text": "María se sienta cansada. El burrito se acuesta en el piso.", "fx": null}, {"t": 314, "kind": "S", "who": "Santi", "text": "¿Ustedes creen que José se rindió?", "fx": null}, {"t": 318, "kind": "kids", "who": "Niños", "text": "¡Nooo!", "fx": null}, {"t": 322, "kind": "act", "who": null, "text": "Puerta 3. José toca la última puerta.", "fx": "FX toc"}, {"t": 326, "kind": "actor", "who": "Posadero 3", "text": "Lo siento mucho… ¡NO HAY CUPO! Pero allá atrás tengo un lugar donde duermen los animales…", "fx": null}, {"t": 338, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 346, "kind": "bib", "who": null, "text": "Base bíblica: Lucas 2:1-7. El versículo 7 dice que no había lugar para ellos en el mesón.", "fx": null}, {"t": 420, "kind": "act", "who": null, "text": "Si se puede, bajar un poco las luces. Logística arma el caminito con cojines y conos mientras Valery habla.", "fx": null}, {"t": 424, "kind": "V", "who": "Valery", "text": "Ya era de noche. No se veía nada. Y la ciudad estaba llena de ruido… ¡Necesitamos un ayudante de José que los lleve hasta el lugar de los animales!", "fx": null}, {"t": 440, "kind": "act", "who": null, "text": "Santi trae al primer niño escogido, le pone la venda y lo ubica al inicio del camino. Va cerca de él para que no se golpee.", "fx": null}, {"t": 450, "kind": "S", "who": "Santi", "text": "Tú vas a escuchar la voz de este servidor, que te va a guiar. Y ustedes, niños, van a ser el ruido de la ciudad: ¡pueden gritarle lo que quieran para confundirlo!", "fx": null}, {"t": 470, "kind": "act", "who": null, "text": "RONDA 1. El servidor guía al niño. Los niños gritan \"¡derecha!\", \"¡corre!\", \"¡para!\".", "fx": null}, {"t": 500, "kind": "act", "who": null, "text": "Si el niño se pierde: Santi levanta el puño cerrado. Silencio. Le quitan la venda y le aplauden.", "fx": "FX silencio"}, {"t": 508, "kind": "V", "who": "Valery", "text": "¡Uy, qué difícil! Había demasiado ruido. Probemos con otro ayudante.", "fx": null}, {"t": 520, "kind": "act", "who": null, "text": "Valery trae al segundo niño y lo venda. Su papá o mamá se para al final del camino, junto al pesebre.", "fx": null}, {"t": 532, "kind": "V", "who": "Valery", "text": "Esta vez te va a guiar una voz que tú conoces muy bien.", "fx": null}, {"t": 540, "kind": "act", "who": null, "text": "RONDA 2. Mismo ruido. El papá llama por su nombre: \"Ven, hijo, sigue mi voz\".", "fx": null}, {"t": 580, "kind": "act", "who": null, "text": "El niño llega hasta su papá. Se abrazan. Aplausos.", "fx": null}, {"t": 596, "kind": "S", "who": "Santi", "text": "¿Por qué lo logró? ¡Porque conoce la voz de su papá! Así es con Dios: entre más lo conocemos, más fácil escuchamos su voz en medio del ruido. Así como José escuchó al ángel.", "fx": null}, {"t": 630, "kind": "bib", "who": null, "text": "Base bíblica: Juan 10:27.", "fx": null}, {"t": 690, "kind": "act", "who": null, "text": "Música tierna, de Navidad. José, María y el burrito llegan al pesebre guiados por el niño de la ronda 2.", "fx": "CANCIÓN · pesebre"}, {"t": 696, "kind": "act", "who": null, "text": "María saca el muñeco escondido y lo pone en el pesebre.", "fx": null}, {"t": 706, "kind": "V", "who": "Valery", "text": "Y ahí, en un lugar sencillo, donde dormían los animales… nació Jesús.", "fx": null}, {"t": 722, "kind": "act", "who": null, "text": "Entra el ángel por última vez y se para detrás del pesebre.", "fx": "FX campanita"}, {"t": 728, "kind": "actor", "who": "Ángel", "text": "¡No tengan miedo! Les traigo una noticia de mucha alegría: ¡hoy nació el Salvador!", "fx": null}, {"t": 750, "kind": "bib", "who": null, "text": "Nota: en Lucas 2:10-11 el ángel les da la noticia a los pastores. Aquí la dice en el pesebre para que los niños la escuchen.", "fx": null}, {"t": 810, "kind": "act", "who": null, "text": "Redoble. El burrito se quita la caja de la espalda y la pone frente al pesebre.", "fx": "FX redoble"}, {"t": 826, "kind": "act", "who": null, "text": "Santi y Valery abren la caja juntos y sacan una cajita de frijol para mostrarla.", "fx": "FX destello"}, {"t": 832, "kind": "S", "who": "Santi", "text": "¿Se acuerdan de la promesa que cargamos todo el camino? ¡Ya llegamos! ¿La abrimos?", "fx": null}, {"t": 842, "kind": "kids", "who": "Niños", "text": "¡SÍÍÍ!", "fx": null}, {"t": 850, "kind": "V", "who": "Valery", "text": "José y María no veían la promesa, pero confiaron… y la promesa llegó: ¡Jesús! Hoy Dios también tiene una promesa para ustedes.", "fx": null}, {"t": 866, "kind": "S", "who": "Santi", "text": "Cada uno se va a llevar un frijolito. Llévenlo a la casa y siémbrenlo. Mientras crece, acuérdense: mi fe es pequeña, pero crece.", "fx": null}, {"t": 880, "kind": "act", "who": null, "text": "Las chicas de logística reparten las cajitas por filas, con canastas, al mismo tiempo. Máximo 2 minutos.", "fx": "CANCIÓN · reparto"}, {"t": 908, "kind": "bib", "who": null, "text": "Base bíblica: Mateo 17:20.", "fx": null}, {"t": 1000, "kind": "S", "who": "Santi", "text": "La fe es confiar en Dios aunque no lo veas. ¿Ustedes confían?", "fx": null}, {"t": 1008, "kind": "kids", "who": "Niños", "text": "¡CONFÍO!", "fx": null}, {"t": 1012, "kind": "V", "who": "Valery", "text": "José y María escucharon \"no hay cupo\", pero siguieron confiando. Ustedes también pueden confiar en Dios, aunque tengan miedo o no entiendan.", "fx": null}, {"t": 1040, "kind": "act", "who": null, "text": "Katherine, Mariana Narváez o Mariana Macías hace la oración final.", "fx": null}, {"t": 1055, "kind": "act", "who": null, "text": "Paso al refrigerio. Villancico de fondo.", "fx": "CANCIÓN · refrigerio"}];
+const SCENES = [{"t": 0, "name": "Oración inicial · 0:00"}, {"t": 30, "name": "Escena 1 · La promesa"}, {"t": 210, "name": "Escena 2 · El camino y las puertas"}, {"t": 420, "name": "Escena 3 · La noche y la voz"}, {"t": 690, "name": "Escena 4 · El pesebre"}, {"t": 810, "name": "Escena 5 · Se abre la caja"}, {"t": 1000, "name": "Cierre · Oración final y refrigerio"}];
+const FX = [{"name": "toc", "label": "Toc, toc (puerta)"}, {"name": "portazo", "label": "Portazo"}, {"name": "boing", "label": "Caída (boing)"}, {"name": "rebuzno", "label": "Burrito asustado"}, {"name": "campanita", "label": "Ángel (campanita)"}, {"name": "despertar", "label": "José despierta"}, {"name": "silencio", "label": "Silencio"}, {"name": "destello", "label": "Se abre la caja"}, {"name": "redoble", "label": "Redoble (15 s)"}, {"name": "pick_h", "label": "Villancico H · 1:10"}, {"name": "pick_g", "label": "Villancico G · 2:00"}, {"name": "pick_b", "label": "Villancico B · 2:10"}, {"name": "pick_c", "label": "Villancico C · 2:00"}, {"name": "pick_d", "label": "Villancico D · 2:00"}, {"name": "pick_e", "label": "Villancico E · 2:00"}, {"name": "pick_f", "label": "Villancico F · 2:00"}];
+const audio = document.getElementById('audio');
+const LABEL = {S: 'Santi', V: 'Valery', kids: 'Niños', act: 'Acción', bib: 'Base bíblica', fx: 'Sonido'};
+const DEFAULT_DUR = 1080;
+let cur = -1;
+
+function fmt(s) {
+  s = Math.max(0, Math.floor(s));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+}
+function labelOf(L) {
+  return L.kind === 'actor' ? L.who : (LABEL[L.kind] || '');
+}
+function idxAt(t) {
+  let lo = 0, hi = LINES.length - 1, ans = 0;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (LINES[m].t <= t) { ans = m; lo = m + 1; } else { hi = m - 1; }
+  }
+  return ans;
+}
+function sceneAt(t) {
+  let name = SCENES[0].name;
+  for (const s of SCENES) if (s.t <= t) name = s.name;
+  return name;
+}
+function dur() {
+  return (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : DEFAULT_DUR;
+}
+
+function draw(t) {
+  const i = idxAt(t);
+  const L = LINES[i];
+  document.getElementById('scene').textContent = sceneAt(t);
+  if (i !== cur) {
+    cur = i;
+    const now = document.getElementById('now');
+    now.className = 'k-' + L.kind;
+    now.innerHTML = '<div class="who">' + esc(labelOf(L)) + (L.fx ? '<span class="badge">' + esc(L.fx) + '</span>' : '') +
+                    '</div><div class="txt">' + esc(L.text) + '</div>';
+    let nx = '';
+    for (let j = 1; j <= 3 && i + j < LINES.length; j++) {
+      const N = LINES[i + j];
+      nx += '<div class="nx"><b>' + esc(labelOf(N) + ' · ' + fmt(N.t)) + '</b>' + esc(N.text) + '</div>';
+    }
+    document.getElementById('next').innerHTML = nx;
+    document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', Number(r.dataset.i) === i));
+    const on = document.querySelector('.row.on');
+    if (on) on.scrollIntoView({block: 'nearest'});
+  }
+  const nxt = LINES[i + 1];
+  document.getElementById('countdown').textContent =
+    nxt ? 'Siguiente en ' + Math.max(0, Math.ceil(nxt.t - t)) + ' s' : 'Fin de la novena';
+  document.getElementById('time').textContent = fmt(t) + ' / ' + fmt(dur());
+  document.getElementById('fill').style.width = Math.min(100, (t / dur()) * 100) + '%';
+  document.getElementById('playBtn').textContent = audio.paused ? '▶ Play' : '❚❚ Pausa';
+}
+
+function loop() {
+  draw(audio.currentTime);
+  if (!audio.paused && !audio.ended) requestAnimationFrame(loop);
+}
+function togglePlay() {
+  if (audio.paused) {
+    audio.play().then(() => { document.getElementById('err').textContent = ''; loop(); })
+      .catch(() => { document.getElementById('err').textContent = 'No se pudo reproducir el audio. Revisa que el archivo de la pista cargó (novena_master.mp3).'; });
+  } else {
+    audio.pause();
+  }
+}
+function seek(t) {
+  audio.currentTime = Math.max(0, Math.min(dur() - 0.1, t));
+  draw(audio.currentTime);
+}
+
+// Lista completa (a la derecha)
+(function buildList() {
+  let html = '', lastScene = '';
+  LINES.forEach((L, i) => {
+    const sc = sceneAt(L.t);
+    if (sc !== lastScene) { html += '<div class="sc">' + esc(sc) + '</div>'; lastScene = sc; }
+    const short = L.text.length > 90 ? L.text.slice(0, 90) + '…' : L.text;
+    html += '<div class="row" data-i="' + i + '"><span class="t">' + fmt(L.t) + '</span>' +
+            (labelOf(L) ? '<b>' + esc(labelOf(L)) + ':</b> ' : '') + esc(short) + '</div>';
+  });
+  document.getElementById('list').innerHTML = html;
+  document.getElementById('list').addEventListener('click', e => {
+    const r = e.target.closest('.row');
+    if (r) seek(LINES[Number(r.dataset.i)].t);
+  });
+})();
+
+// Efectos sueltos
+(function buildBoard() {
+  const b = document.getElementById('board');
+  FX.forEach(f => {
+    const btn = document.createElement('button');
+    btn.textContent = f.label;
+    btn.addEventListener('click', () => {
+      const a = new Audio('audio/fx/' + f.name + '.mp3');
+      a.play().catch(() => {});
+    });
+    b.appendChild(btn);
+  });
+})();
+
+// Eventos
+document.getElementById('playBtn').addEventListener('click', togglePlay);
+document.getElementById('restartBtn').addEventListener('click', () => seek(0));
+document.getElementById('backBtn').addEventListener('click', () => seek(audio.currentTime - 5));
+document.getElementById('fwdBtn').addEventListener('click', () => seek(audio.currentTime + 5));
+document.getElementById('bar').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  seek(((e.clientX - r.left) / r.width) * dur());
+});
+document.getElementById('fsz').addEventListener('input', e => {
+  document.documentElement.style.setProperty('--fs', e.target.value + 'px');
+});
+document.getElementById('fsBtn').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'ArrowRight') seek(audio.currentTime + 5);
+  if (e.code === 'ArrowLeft') seek(audio.currentTime - 5);
+});
+audio.addEventListener('play', loop);
+audio.addEventListener('pause', () => draw(audio.currentTime));
+audio.addEventListener('seeked', () => draw(audio.currentTime));
+audio.addEventListener('timeupdate', () => { if (audio.paused) draw(audio.currentTime); });
+audio.addEventListener('loadedmetadata', () => draw(audio.currentTime));
+audio.addEventListener('error', () => {
+  document.getElementById('err').textContent = 'No se encontró la pista novena_master.mp3. Sube la carpeta completa (audio/).';
+});
+audio.addEventListener('ended', () => draw(audio.currentTime));
+draw(0);
+</script>
+</body>
+</html>
