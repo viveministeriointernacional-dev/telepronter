@@ -493,7 +493,7 @@ function sendGuion() {
   publishAll(topics(LIVE.sala).guion, JSON.stringify({lines: LINES, ts: Date.now()}), {retain: true, qos: 1});
 }
 let guionTs = 0;
-function onLiveMessage(topic, buf) {
+function onLiveMessage(topic, buf, packet) {
   if (LIVE.rol !== 'narrador') return;
   let msg;
   try { msg = JSON.parse(buf.toString()); } catch (e) { return; }
@@ -501,9 +501,12 @@ function onLiveMessage(topic, buf) {
   if (topic === T.state) {
     if (!msg || typeof msg.t !== 'number' || !isFinite(msg.t)) return;
     const ts = typeof msg.ts === 'number' ? msg.ts : 0;
-    if (ts && ts < remote.ts) return;  // copia vieja que llegó por otro servidor
-    const stale = ts && Date.now() - ts > 5000;
-    remote = {t: msg.t, playing: !!msg.playing && !stale, at: performance.now(), seen: stale ? 0 : Date.now(), ts: ts};
+    if (ts && ts < remote.ts) return;  // copia vieja que llegó por otro servidor (misma hora del control)
+    // un mensaje guardado (retain) es la última posición conocida, no prueba que el control siga en vivo;
+    // no se comparan relojes entre dispositivos
+    const guardado = !!(packet && packet.retain);
+    remote = {t: msg.t, playing: !!msg.playing && !guardado, at: performance.now(),
+              seen: guardado ? remote.seen : Date.now(), ts: ts};
   } else if (topic === T.guion) {
     if (!msg || !Array.isArray(msg.lines)) return;
     const ts = typeof msg.ts === 'number' ? msg.ts : 0;
