@@ -450,7 +450,8 @@ draw(0);
 // ---------- Sincronización en vivo (MQTT público: sin cuentas ni claves) ----------
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 const TOPIC_BASE = 'vive-telepronter/v1/';
-var LIVE = {rol: null, sala: null, clients: []};
+const LIVE_VERSION = 'v7';
+var LIVE = {rol: null, sala: null, clients: [], msgs: 0};
 let remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
 
 function liveStatus(txt, good) {
@@ -495,6 +496,7 @@ function sendGuion() {
 let guionTs = 0;
 function onLiveMessage(topic, buf, packet) {
   if (LIVE.rol !== 'narrador') return;
+  LIVE.msgs++;
   let msg;
   try { msg = JSON.parse(buf.toString()); } catch (e) { return; }
   const T = topics(LIVE.sala);
@@ -520,11 +522,14 @@ function onLiveMessage(topic, buf, packet) {
     buildList();
   }
 }
+function servidoresTxt() {
+  return LIVE.clients.filter(x => x.ok).length + '/' + LIVE.clients.length + ' servidores';
+}
 function updateLiveStatus() {
   if (!LIVE.rol) return;
   const n = LIVE.clients.filter(x => x.ok).length;
-  if (!n) { liveStatus('Conectando… · sala ' + LIVE.sala); return; }
-  if (LIVE.rol === 'control') liveStatus('📡 Controlando · sala ' + LIVE.sala + ' · ' + n + '/' + LIVE.clients.length + ' servidores', true);
+  if (!n) { liveStatus('Conectando… (' + servidoresTxt() + ') · sala ' + LIVE.sala + ' · ' + LIVE_VERSION); return; }
+  if (LIVE.rol === 'control') liveStatus('📡 Controlando · sala ' + LIVE.sala + ' · ' + servidoresTxt() + ' · ' + LIVE_VERSION, true);
 }
 function connectOne(url) {
   const x = {url: url, c: null, ok: false, dead: false};
@@ -563,7 +568,7 @@ function connectOne(url) {
 }
 function stopLive() {
   for (const x of LIVE.clients) { x.dead = true; x.ok = false; if (x.c) { try { x.c.end(true); } catch (e) {} } }
-  LIVE = {rol: null, sala: null, clients: []};
+  LIVE = {rol: null, sala: null, clients: [], msgs: 0};
   document.body.classList.remove('narrador', 'control');
   audio.muted = false;
   liveStatus('');
@@ -605,10 +610,11 @@ setInterval(() => { if (LIVE.rol === 'control') sendState(); }, 1000);
 setInterval(() => {
   if (LIVE.rol !== 'narrador') return;
   draw(Math.max(0, liveTime()));
-  if (!liveOk()) { liveStatus('Conectando… · sala ' + LIVE.sala); return; }
-  if (!remote.seen) liveStatus('📡 Conectado, esperando al control · sala ' + LIVE.sala, true);
-  else if (Date.now() - remote.seen > 4000) liveStatus('⚠ Sin señal del control · sala ' + LIVE.sala);
-  else liveStatus('📡 Siguiendo al control · sala ' + LIVE.sala + (remote.playing ? '' : ' · en pausa'), true);
+  const extra = ' · ' + servidoresTxt() + ' · ' + LIVE.msgs + ' msj · ' + LIVE_VERSION;
+  if (!liveOk()) { liveStatus('Conectando… · sala ' + LIVE.sala + extra); return; }
+  if (!remote.seen) liveStatus('📡 Conectado, esperando al control · sala ' + LIVE.sala + extra, true);
+  else if (Date.now() - remote.seen > 4000) liveStatus('⚠ Sin señal del control · sala ' + LIVE.sala + extra);
+  else liveStatus('📡 Siguiendo al control · sala ' + LIVE.sala + (remote.playing ? '' : ' · en pausa') + extra, true);
 }, 200);
 
 // panel "En vivo"
