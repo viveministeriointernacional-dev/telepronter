@@ -146,11 +146,11 @@ body.narrador #bar{pointer-events:none}
   <div id="livePanel" class="panel" hidden>
     <h2>Sincronización en vivo</h2>
     <p class="hint">El control (PC) maneja la obra y suena el audio. Los narradores solo ven el guion moverse en vivo, sin audio.</p>
-    <label>Código de sala <input id="salaIn" value="" maxlength="40"></label>
+    <label>Sala de la novena <input id="salaIn" value="novena-dia3-vive" maxlength="40"></label>
     <div class="livebtns"><button id="asControl" class="big2">Soy el control (PC)</button>
     <button id="asNarr">Soy narrador</button>
     <button id="liveOff">Salir del modo en vivo</button></div>
-    <p class="hint">Link para los narradores: <span id="narrLink"></span> <button id="copyLink">Copiar link</button></p>
+    <p class="hint">Todos entran siempre a la misma sala. Link para los narradores: <span id="narrLink"></span> <button id="copyLink">Copiar link</button></p>
   </div>
 </header>
 
@@ -450,7 +450,8 @@ draw(0);
 // ---------- Sincronización en vivo (MQTT público: sin cuentas ni claves) ----------
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 const TOPIC_BASE = 'vive-telepronter/v1/';
-const LIVE_VERSION = 'v7';
+const LIVE_VERSION = 'v8';
+const SALA_FIJA = 'novena-dia3-vive';  // sala fija de la novena: todos entran aquí
 var LIVE = {rol: null, sala: null, clients: [], msgs: 0};
 let remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
 
@@ -469,8 +470,8 @@ function randomSala() {
 function cleanSala(v) {
   return String(v || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
 }
-function narrLinkFor(sala) {
-  return location.origin + location.pathname + '?rol=narrador&sala=' + encodeURIComponent(sala);
+function narrLinkFor() {
+  return location.origin + location.pathname + '?rol=narrador';
 }
 function topics(sala) {
   return {state: TOPIC_BASE + sala + '/state', guion: TOPIC_BASE + sala + '/guion'};
@@ -574,12 +575,8 @@ function stopLive() {
   liveStatus('');
   history.replaceState(null, '', location.pathname);
 }
-function startLive(rol, sala) {
-  sala = cleanSala(sala);
-  if (!sala) {
-    if (rol === 'narrador') { liveStatus('Escribe el código de sala que te pasó el control'); return false; }
-    sala = randomSala();
-  }
+function startLive(rol) {
+  const sala = SALA_FIJA;
   if (!window.mqtt || !window.mqtt.connect) { liveStatus('No se pudo cargar la conexión en vivo'); return false; }
   if (LIVE.rol) stopLive();
   LIVE.rol = rol;
@@ -588,7 +585,7 @@ function startLive(rol, sala) {
   document.getElementById('salaIn').value = sala;
   document.body.classList.toggle('narrador', rol === 'narrador');
   document.body.classList.toggle('control', rol === 'control');
-  history.replaceState(null, '', location.pathname + '?rol=' + rol + '&sala=' + encodeURIComponent(sala));
+  history.replaceState(null, '', location.pathname + '?rol=' + rol);
   if (rol === 'narrador') {
     audio.pause();
     audio.muted = true;
@@ -619,24 +616,20 @@ setInterval(() => {
 
 // panel "En vivo"
 function refreshNarrLink() {
-  const sala = cleanSala(document.getElementById('salaIn').value);
-  document.getElementById('narrLink').textContent = sala ? narrLinkFor(sala) : '(escribe un código de sala)';
+  document.getElementById('narrLink').textContent = narrLinkFor();
 }
-document.getElementById('salaIn').value = cleanSala(localStorage.getItem('tp_sala'));
-document.getElementById('salaIn').placeholder = 'código de la sala';
+document.getElementById('salaIn').value = SALA_FIJA;
+document.getElementById('salaIn').readOnly = true;
 document.getElementById('liveBtn').addEventListener('click', () => {
   const panel = document.getElementById('livePanel');
   panel.hidden = !panel.hidden;
   refreshNarrLink();
 });
-document.getElementById('salaIn').addEventListener('input', refreshNarrLink);
 document.getElementById('asControl').addEventListener('click', () => {
-  if (!cleanSala(document.getElementById('salaIn').value)) document.getElementById('salaIn').value = randomSala();
-  if (startLive('control', document.getElementById('salaIn').value)) document.getElementById('livePanel').hidden = true;
+  if (startLive('control')) document.getElementById('livePanel').hidden = true;
 });
 document.getElementById('asNarr').addEventListener('click', () => {
-  if (startLive('narrador', document.getElementById('salaIn').value)) document.getElementById('livePanel').hidden = true;
-  else document.getElementById('salaIn').focus();
+  if (startLive('narrador')) document.getElementById('livePanel').hidden = true;
 });
 document.getElementById('liveOff').addEventListener('click', () => {
   stopLive();
@@ -650,7 +643,7 @@ document.getElementById('copyLink').addEventListener('click', () => {
 (function () {
   const qs = new URLSearchParams(location.search);
   const rol = qs.get('rol');
-  if ((rol === 'narrador' || rol === 'control') && cleanSala(qs.get('sala'))) startLive(rol, qs.get('sala'));
+  if (rol === 'narrador' || rol === 'control') startLive(rol);
 })();
 </script>
 </body>
