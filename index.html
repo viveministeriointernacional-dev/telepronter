@@ -119,9 +119,18 @@ aside{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;padd
 #narrLink{word-break:break-all;color:var(--txt)}
 body.narrador #playBtn,body.narrador #restartBtn,body.narrador #backBtn,body.narrador #fwdBtn,
 body.narrador #prevBtn,body.narrador #nextBtn,body.narrador #editBtn,body.narrador #board,
-body.narrador #board+.hint{display:none!important}
+body.narrador #board+.hint,body.narrador #modoBtn{display:none!important}
+body.modo-lineas #backBtn,body.modo-lineas #fwdBtn{display:none!important}
 body.narrador #bar{pointer-events:none}
 @media(max-width:900px){#livebar{grid-column:1/-1}#livePanel{grid-column:1/-1}}
+#now.mia{outline:4px solid var(--gold);box-shadow:0 0 0 8px rgba(242,193,78,.18)}
+#now.ajena .txt{opacity:.55}
+.tetoca{display:inline-block;background:var(--gold);color:#16130a;border-radius:8px;padding:3px 10px;font-size:15px;font-weight:800;margin-right:10px;letter-spacing:.04em;vertical-align:middle}
+.nx.mia{opacity:1;border-left:6px solid var(--gold);background:#2a2412}
+.nx.mia b{color:var(--gold)}
+.row.mia{border-left:4px solid var(--gold);padding-left:8px}
+#modoBtn{background:#243042}
+body.modo-lineas #modoBtn{background:#2f5130;color:#e8ffe8;font-weight:700}
 </style>
 </head>
 <body>
@@ -134,6 +143,7 @@ body.narrador #bar{pointer-events:none}
   <button id="prevBtn" title="Línea anterior (tecla P)">◀ Línea</button>
   <button id="nextBtn" title="Siguiente línea (tecla N)">Línea ▶</button>
   <button id="editBtn" title="Editar el guion">✎ Editar guion</button>
+  <button id="modoBtn" title="Cambiar entre pista fija y avanzar línea por línea">Modo: pista</button>
   <button id="liveBtn" title="Sincronizar con otros dispositivos">📡 En vivo</button>
   <span id="livebar"></span>
   <button id="backBtn" title="Atrás 5 s">−5 s</button>
@@ -151,6 +161,8 @@ body.narrador #bar{pointer-events:none}
     <button id="asNarr">Soy narrador</button>
     <button id="liveOff">Salir del modo en vivo</button></div>
     <p class="hint">Todos entran siempre a la misma sala. Link para los narradores: <span id="narrLink"></span> <button id="copyLink">Copiar link</button></p>
+    <label>Soy <select id="quienSel"><option value="">Otro (sin resaltar)</option><option value="santi">Santi</option><option value="valery">Valery</option></select></label>
+    <p class="hint">Links con sus líneas resaltadas: <button id="copySanti">Copiar link de Santi</button> <button id="copyValery">Copiar link de Valery</button></p>
   </div>
 </header>
 
@@ -176,6 +188,14 @@ let LINES = [{"t": 0, "kind": "act", "who": null, "text": "Oración inicial. Dir
 const SAVED = localStorage.getItem('novena_guion_v1');
 if (SAVED) { try { LINES = JSON.parse(SAVED); } catch (e) {} }
 let EDIT = false;
+let MODO = localStorage.getItem('tp_modo') === 'lineas' ? 'lineas' : 'pista';
+let LINEA = 0;          // línea actual en modo por líneas
+let inicioLineas = 0;   // cuándo arrancó la obra en modo por líneas
+let QUIEN = String(new URLSearchParams(location.search).get('quien') || localStorage.getItem('tp_quien') || '').toLowerCase();
+if (!['santi', 'valery'].includes(QUIEN)) QUIEN = '';
+if (QUIEN) localStorage.setItem('tp_quien', QUIEN);
+const MIO = {santi: 'S', valery: 'V'};
+function esMia(L) { return !!QUIEN && !!L && L.kind === MIO[QUIEN]; }
 const SCENES = [{"t": 0, "name": "Oración inicial · 0:00"}, {"t": 30, "name": "Escena 1 · La promesa"}, {"t": 210, "name": "Escena 2 · El camino y las puertas"}, {"t": 420, "name": "Escena 3 · La noche y la voz"}, {"t": 690, "name": "Escena 4 · El pesebre"}, {"t": 705, "name": "Escena 5 · Se abre la caja"}, {"t": 895, "name": "Cierre · Oración final y refrigerio"}];
 const FX = [{"name": "toc", "label": "Toc, toc (puerta)"}, {"name": "portazo", "label": "Portazo"}, {"name": "boing", "label": "Caída (boing)"}, {"name": "rebuzno", "label": "Burrito asustado"}, {"name": "campanita", "label": "Ángel (campanita)"}, {"name": "despertar", "label": "José despierta"}, {"name": "silencio", "label": "Silencio"}, {"name": "destello", "label": "Se abre la caja"}, {"name": "redoble", "label": "Redoble (15 s)"}, {"name": "pick_h", "label": "Villancico H · 1:10"}, {"name": "pick_g", "label": "Villancico G · 2:00"}, {"name": "pick_b", "label": "Villancico B · 2:10"}, {"name": "pick_c", "label": "Villancico C · 2:00"}, {"name": "pick_d", "label": "Villancico D · 2:00"}, {"name": "pick_e", "label": "Villancico E · 2:00"}, {"name": "pick_f", "label": "Villancico F · 2:00"}];
 const audio = document.getElementById('audio');
@@ -224,21 +244,36 @@ function ajustarTexto() {
   }
 }
 
+function infoSiguiente(i, t) {
+  const nxt = LINES[i + 1];
+  let base;
+  if (MODO === 'lineas') base = nxt ? 'Siguiente: ' + (labelOf(nxt) || 'línea') : 'Fin de la novena';
+  else base = nxt ? 'Siguiente en ' + Math.max(0, Math.ceil(nxt.t - t)) + ' s' : 'Fin de la novena';
+  if (!QUIEN) return base;
+  if (esMia(LINES[i])) return base + ' · Te toca ahora';
+  let j = i + 1;
+  while (j < LINES.length && !esMia(LINES[j])) j++;
+  if (j >= LINES.length) return base + ' · Ya no tienes más líneas';
+  const n = j - i;
+  return base + ' · Tu próxima línea: en ' + n + (n === 1 ? ' línea' : ' líneas') +
+         (MODO === 'lineas' ? '' : ' (' + Math.max(0, Math.ceil(LINES[j].t - t)) + ' s)');
+}
 function draw(t) {
-  const i = idxAt(t);
+  const i = (MODO === 'lineas') ? Math.max(0, Math.min(LINES.length - 1, LINEA)) : idxAt(t);
   const L = LINES[i];
-  document.getElementById('scene').textContent = sceneAt(t);
+  document.getElementById('scene').textContent = sceneAt(MODO === 'lineas' ? LINES[i].t : t);
   if (i !== cur) {
     cur = i;
     const now = document.getElementById('now');
-    now.className = 'k-' + L.kind;
-    now.innerHTML = '<div class="who">' + esc(labelOf(L)) + (L.fx ? '<span class="badge">' + esc(L.fx) + '</span>' : '') +
+    now.className = 'k-' + L.kind + (esMia(L) ? ' mia' : (QUIEN ? ' ajena' : ''));
+    now.innerHTML = '<div class="who">' + (esMia(L) ? '<span class="tetoca">TE TOCA</span>' : '') + esc(labelOf(L)) + (L.fx ? '<span class="badge">' + esc(L.fx) + '</span>' : '') +
                     '</div><div class="txt">' + esc(L.text) + '</div>';
     ajustarTexto();
     let nx = '';
     for (let j = 1; j <= 3 && i + j < LINES.length; j++) {
       const N = LINES[i + j];
-      nx += '<div class="nx"><b>' + esc(labelOf(N) + ' · ' + fmt(N.t)) + '</b>' + esc(N.text) + '</div>';
+      nx += '<div class="nx' + (esMia(N) ? ' mia' : '') + '"><b>' + (esMia(N) ? 'TÚ · ' : '') +
+            esc(labelOf(N) + (MODO === 'lineas' ? '' : ' · ' + fmt(N.t))) + '</b>' + esc(N.text) + '</div>';
     }
     document.getElementById('next').innerHTML = nx;
     document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', Number(r.dataset.i) === i));
@@ -251,12 +286,17 @@ function draw(t) {
       else if (a.bottom > b.bottom - 8) box.scrollTop += a.bottom - b.bottom + 8;
     }
   }
-  const nxt = LINES[i + 1];
-  document.getElementById('countdown').textContent =
-    nxt ? 'Siguiente en ' + Math.max(0, Math.ceil(nxt.t - t)) + ' s' : 'Fin de la novena';
-  document.getElementById('time').textContent = fmt(t) + ' / ' + fmt(dur());
-  document.getElementById('fill').style.width = Math.min(100, (t / dur()) * 100) + '%';
-  document.getElementById('playBtn').textContent = audio.paused ? '▶ Play' : '❚❚ Pausa';
+  document.getElementById('countdown').textContent = infoSiguiente(i, t);
+  if (MODO === 'lineas') {
+    const seg = inicioLineas ? (performance.now() - inicioLineas) / 1000 : 0;
+    document.getElementById('time').textContent = (inicioLineas ? fmt(seg) + ' · ' : '') + 'línea ' + (i + 1) + '/' + LINES.length;
+    document.getElementById('fill').style.width = Math.min(100, ((i + 1) / LINES.length) * 100) + '%';
+    document.getElementById('playBtn').textContent = inicioLineas ? '▶ Siguiente' : '▶ Empezar';
+  } else {
+    document.getElementById('time').textContent = fmt(t) + ' / ' + fmt(dur());
+    document.getElementById('fill').style.width = Math.min(100, (t / dur()) * 100) + '%';
+    document.getElementById('playBtn').textContent = audio.paused ? '▶ Play' : '❚❚ Pausa';
+  }
 }
 
 function loop() {
@@ -265,6 +305,7 @@ function loop() {
 }
 function togglePlay() {
   if (window.LIVE && LIVE.rol === 'narrador') return;
+  if (MODO === 'lineas') { lineaSiguiente(); return; }
   if (audio.paused) {
     audio.play().then(() => { document.getElementById('err').textContent = ''; loop(); })
       .catch(() => { document.getElementById('err').textContent = 'No se pudo reproducir el audio. Revisa que el archivo de la pista cargó (novena_master.mp3).'; });
@@ -274,6 +315,7 @@ function togglePlay() {
 }
 function seek(t) {
   if (window.LIVE && LIVE.rol === 'narrador') return;
+  if (MODO === 'lineas') { if (t <= 0) reiniciarLineas(); else irALinea(idxAt(t), false); return; }
   audio.currentTime = Math.max(0, Math.min(dur() - 0.1, t));
   draw(audio.currentTime);
 }
@@ -290,7 +332,7 @@ function buildList() {
     LINES.forEach((L, i) => {
       const sc = sceneAt(L.t);
       if (sc !== lastScene) { html += '<div class="sc">' + esc(sc) + '</div>'; lastScene = sc; }
-      html += '<div class="row" data-i="' + i + '"><span class="t">' + fmt(L.t) + '</span>' +
+      html += '<div class="row' + (esMia(L) ? ' mia' : '') + '" data-i="' + i + '"><span class="t">' + fmt(L.t) + '</span>' +
               (labelOf(L) ? '<b>' + esc(labelOf(L)) + ':</b> ' : '') + esc(L.text) + '</div>';
     });
     box.innerHTML = html;
@@ -320,6 +362,10 @@ function saveGuion() {
   document.getElementById('err').textContent = 'Guion guardado en este navegador.';
 }
 function gotoNeighbor(delta) {
+  if (MODO === 'lineas') {
+    if (delta > 0) lineaSiguiente(); else irALinea(LINEA - 1, false);
+    return;
+  }
   const i = idxAt(audio.currentTime);
   const j = Math.max(0, Math.min(LINES.length - 1, i + delta));
   seek(LINES[j].t);
@@ -450,7 +496,7 @@ draw(0);
 // ---------- Sincronización en vivo (MQTT público: sin cuentas ni claves) ----------
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 const TOPIC_BASE = 'vive-telepronter/v1/';
-const LIVE_VERSION = 'v8';
+const LIVE_VERSION = 'v9';
 const SALA_FIJA = 'novena-dia3-vive';  // sala fija de la novena: todos entran aquí
 var LIVE = {rol: null, sala: null, clients: [], msgs: 0};
 let remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
@@ -488,7 +534,9 @@ function publishAll(topic, payload, opts) {
 function sendState() {
   if (LIVE.rol !== 'control' || !liveOk()) return;
   publishAll(topics(LIVE.sala).state,
-    JSON.stringify({t: audio.currentTime, playing: !audio.paused, ts: Date.now()}), {retain: true, qos: 0});
+    JSON.stringify(MODO === 'lineas'
+      ? {t: LINES[Math.min(LINEA, LINES.length - 1)].t, idx: LINEA, modo: 'lineas', playing: false, ts: Date.now()}
+      : {t: audio.currentTime, playing: !audio.paused, modo: 'pista', ts: Date.now()}), {retain: true, qos: 0});
 }
 function sendGuion() {
   if (LIVE.rol !== 'control' || !liveOk()) return;
@@ -510,6 +558,9 @@ function onLiveMessage(topic, buf, packet) {
     const guardado = !!(packet && packet.retain);
     remote = {t: msg.t, playing: !!msg.playing && !guardado, at: performance.now(),
               seen: guardado ? remote.seen : Date.now(), ts: ts};
+    if (msg.modo === 'lineas' && typeof msg.idx === 'number' && isFinite(msg.idx)) {
+      if (MODO !== 'lineas' || LINEA !== msg.idx) { MODO = 'lineas'; LINEA = Math.max(0, Math.min(LINES.length - 1, Math.floor(msg.idx))); cur = -1; }
+    } else if (msg.modo === 'pista' && MODO !== 'pista') { MODO = 'pista'; cur = -1; }
   } else if (topic === T.guion) {
     if (!msg || !Array.isArray(msg.lines)) return;
     const ts = typeof msg.ts === 'number' ? msg.ts : 0;
@@ -611,7 +662,7 @@ setInterval(() => {
   if (!liveOk()) { liveStatus('Conectando… · sala ' + LIVE.sala + extra); return; }
   if (!remote.seen) liveStatus('📡 Conectado, esperando al control · sala ' + LIVE.sala + extra, true);
   else if (Date.now() - remote.seen > 4000) liveStatus('⚠ Sin señal del control · sala ' + LIVE.sala + extra);
-  else liveStatus('📡 Siguiendo al control · sala ' + LIVE.sala + (remote.playing ? '' : ' · en pausa') + extra, true);
+  else liveStatus('📡 Siguiendo al control · sala ' + LIVE.sala + (MODO === 'lineas' ? ' · por líneas' : (remote.playing ? '' : ' · en pausa')) + extra, true);
 }, 200);
 
 // panel "En vivo"
@@ -645,6 +696,133 @@ document.getElementById('copyLink').addEventListener('click', () => {
   const rol = qs.get('rol');
   if (rol === 'narrador' || rol === 'control') startLive(rol);
 })();
+
+// ---------- Modo por líneas: cada línea dispara su efecto y la música va por escena ----------
+const SFX = {};
+function sfx(name) {
+  if (!SFX[name]) { SFX[name] = new Audio('audio/fx/' + name + '.mp3'); SFX[name].preload = 'auto'; }
+  return SFX[name];
+}
+function tocNum(i) {
+  let n = 0;
+  for (let k = 0; k <= i; k++) if (LINES[k].fx === 'FX toc') n++;
+  return Math.min(3, Math.max(1, n));
+}
+function efectoDe(i) {
+  const fx = LINES[i] && LINES[i].fx || '';
+  if (!fx.startsWith('FX ')) return null;
+  const n = fx.slice(3).trim();
+  return n === 'toc' ? 'toc' + tocNum(i) : n;
+}
+const MUSICA = [
+  {test: L => L.fx === 'VILLANCICO suave', file: 'pick_h', vol: .35},
+  {test: L => /^RONDA 1/.test(L.text), file: 'pick_b', vol: .3},
+  {test: L => L.fx === 'CANCIÓN · pesebre', file: 'pick_c', vol: .75},
+  {test: L => L.fx === 'CANCIÓN · reparto', file: 'pick_d', vol: .75},
+  {test: L => L.fx === 'CANCIÓN · refrigerio', file: 'pick_g', vol: .8},
+];
+function musicaDe(L) { return MUSICA.find(m => m.test(L)) || null; }
+let musica = null, musicaFile = null;
+function pararMusica(suave) {
+  const m = musica;
+  musica = null;
+  musicaFile = null;
+  if (!m) return;
+  if (suave === false) { m.pause(); return; }
+  const v0 = m.volume;
+  let k = 0;
+  const id = setInterval(() => { k++; m.volume = Math.max(0, v0 * (1 - k / 12)); if (k >= 12) { clearInterval(id); m.pause(); } }, 150);
+}
+function ponerMusica(def) {
+  if (musicaFile === def.file && musica && !musica.paused) return;
+  pararMusica();
+  const a = new Audio('audio/fx/' + def.file + '.mp3');
+  a.loop = true;
+  a.volume = def.vol;
+  a.play().catch(() => {});
+  musica = a;
+  musicaFile = def.file;
+}
+// la canción que arrancó dentro de la misma escena, hasta la línea i
+function musicaParaLinea(i) {
+  const sc = sceneAt(LINES[i].t);
+  for (let k = i; k >= 0 && sceneAt(LINES[k].t) === sc; k--) {
+    const d = musicaDe(LINES[k]);
+    if (d) return d;
+  }
+  return null;
+}
+function irALinea(j, disparar) {
+  if (window.LIVE && LIVE.rol === 'narrador') return;
+  if (MODO !== 'lineas') return;
+  LINEA = Math.max(0, Math.min(LINES.length - 1, j));
+  if (!inicioLineas) inicioLineas = performance.now();
+  const d = musicaParaLinea(LINEA);
+  if (d) ponerMusica(d); else pararMusica();
+  if (disparar) {
+    const e = efectoDe(LINEA);
+    if (e) { const a = sfx(e); try { a.currentTime = 0; } catch (x) {} a.volume = .9; a.play().catch(() => {}); }
+  }
+  draw(0);
+  if (typeof sendState === 'function') sendState();
+}
+function lineaSiguiente() {
+  if (!inicioLineas) { irALinea(LINEA, true); return; }  // primer toque: arranca en la línea actual
+  if (LINEA >= LINES.length - 1) return;
+  irALinea(LINEA + 1, true);
+}
+function reiniciarLineas() {
+  inicioLineas = 0;
+  LINEA = 0;
+  pararMusica(false);
+  Object.values(SFX).forEach(a => a.pause());
+  cur = -1;
+  draw(0);
+  if (typeof sendState === 'function') sendState();
+}
+function aplicarModo() {
+  document.body.classList.toggle('modo-lineas', MODO === 'lineas');
+  document.getElementById('modoBtn').textContent = MODO === 'lineas' ? 'Modo: por líneas' : 'Modo: pista';
+  cur = -1;
+  draw(MODO === 'lineas' ? 0 : audio.currentTime);
+}
+document.getElementById('modoBtn').addEventListener('click', () => {
+  if (window.LIVE && LIVE.rol === 'narrador') return;
+  if (MODO === 'pista') {
+    LINEA = idxAt(audio.currentTime);
+    audio.pause();
+    MODO = 'lineas';
+    inicioLineas = 0;
+  } else {
+    pararMusica();
+    Object.values(SFX).forEach(a => a.pause());
+    MODO = 'pista';
+    seek(LINES[Math.min(LINEA, LINES.length - 1)].t);
+  }
+  localStorage.setItem('tp_modo', MODO);
+  aplicarModo();
+  if (typeof sendState === 'function') sendState();
+});
+// precargar efectos para que suenen al instante
+LINES.forEach((L, i) => { const e = efectoDe(i); if (e) sfx(e); });
+// el reloj y la cuenta de líneas en modo por líneas
+setInterval(() => { if (MODO === 'lineas' && !(window.LIVE && LIVE.rol === 'narrador')) draw(0); }, 500);
+
+// ---------- Narrador: resaltar sus líneas ----------
+function ponerQuien(v) {
+  QUIEN = ['santi', 'valery'].includes(v) ? v : '';
+  if (QUIEN) localStorage.setItem('tp_quien', QUIEN); else localStorage.removeItem('tp_quien');
+  document.getElementById('quienSel').value = QUIEN;
+  buildList();
+}
+document.getElementById('quienSel').value = QUIEN;
+document.getElementById('quienSel').addEventListener('change', e => ponerQuien(e.target.value));
+function copiar(txt) {
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => liveStatus('Link copiado')).catch(() => {});
+}
+document.getElementById('copySanti').addEventListener('click', () => copiar(narrLinkFor() + '&quien=santi'));
+document.getElementById('copyValery').addEventListener('click', () => copiar(narrLinkFor() + '&quien=valery'));
+aplicarModo();
 </script>
 </body>
 </html>

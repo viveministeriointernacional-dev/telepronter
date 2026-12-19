@@ -18,17 +18,38 @@ Arriba aparece el estado. Debe decir lo mismo en todos los dispositivos (sala y 
 
 | Mensaje | Qué significa |
 |---|---|
-| `Controlando · … · 3/3 servidores · v8` (PC) | El control está conectado. Con 1/3 basta. |
+| `Controlando · … · 3/3 servidores · v9` (PC) | El control está conectado. Con 1/3 basta. |
 | `Siguiendo al control · …` (celular) | Todo bien. |
 | `Conectado, esperando al control` | El celular está conectado, pero el PC no está en modo control. |
 | `Conectando…` | Ese dispositivo no llega a los servidores: revisa el internet o usa datos móviles. |
 | `⚠ Sin señal del control` | Se cayó la conexión del PC. |
 
-Si un dispositivo no muestra la versión más nueva (`v8`), recarga la página (en el PC: Ctrl + Shift + R; en iPhone: pestaña privada de Safari).
+Si un dispositivo no muestra la versión más nueva (`v9`), recarga la página (en el PC: Ctrl + Shift + R; en iPhone: pestaña privada de Safari).
+
+## Modo por líneas (recomendado en vivo)
+
+En el PC toca **Modo: pista** para cambiar a **Modo: por líneas**. La pista fija deja de sonar y la obra va al ritmo de los actores:
+
+- **▶ Empezar / ▶ Siguiente**, **Espacio** o **N**: pasa a la siguiente línea y dispara su efecto (toc, portazo, campana, burro, redoble, caja…).
+- Las canciones arrancan en su línea (villancico de inicio, ronda, pesebre, reparto y refrigerio), siguen en bucle mientras dure la escena y se apagan suavemente al cambiar de escena.
+- **P** o **◀ Línea**: vuelve una línea atrás, sin repetir el efecto. Tocar una línea de la lista salta a ella sin efectos y pone la música de su escena.
+- **⏮ Inicio**: vuelve al principio y apaga todo.
+- Los celulares en vivo siguen la línea exacta del PC.
+
+Para volver a la pista de 16:15, toca otra vez el botón de modo.
+
+## Líneas resaltadas por narrador
+
+Cada narrador abre su propio link:
+
+- **Santi:** `https://viveministeriointernacional-dev.github.io/telepronter/?rol=narrador&quien=santi`
+- **Valery:** `https://viveministeriointernacional-dev.github.io/telepronter/?rol=narrador&quien=valery`
+
+En su turno aparece **TE TOCA** con borde dorado. Las líneas de los demás se ven más tenues, sus próximas líneas salen marcadas con **TÚ** y arriba dice cuántas líneas faltan para su próximo turno. En **📡 En vivo** también se puede elegir **Soy: Santi / Valery**, o copiar sus links desde el PC.
 
 ## Controles
 
-- **Espacio:** play / pausa · **← →:** ±5 s · **P / N:** línea anterior / siguiente.
+- **Espacio:** play / pausa (en modo por líneas: siguiente línea) · **← →:** ±5 s (solo en modo pista) · **P / N:** línea anterior / siguiente.
 - **✎ Editar guion:** cambia el segundo, el tipo, el personaje, el texto o el efecto de cada línea, y agrega o borra líneas. **Guardar** lo deja en ese navegador y, en modo en vivo, lo manda a los narradores. **Restaurar original** vuelve al guion de siempre. Los efectos y las canciones de la pista no se mueven al editar: solo el texto.
 - **Efectos sueltos:** botones para repetir un efecto o poner un villancico a mano.
 
