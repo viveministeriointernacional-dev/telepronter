@@ -450,7 +450,7 @@ draw(0);
 // ---------- Sincronización en vivo (MQTT público: sin cuentas ni claves) ----------
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
 const TOPIC_BASE = 'vive-telepronter/v1/';
-var LIVE = {rol: null, sala: null, client: null, ok: false, bi: 0};
+var LIVE = {rol: null, sala: null, clients: []};
 let remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
 
 function liveStatus(txt, good) {
@@ -476,17 +476,23 @@ function topics(sala) {
 }
 const BROKER_PRUEBA = new URLSearchParams(location.search).get('broker');  // solo para pruebas
 function brokerList() {
-  return BROKER_PRUEBA ? [BROKER_PRUEBA] : BROKERS;
+  return BROKER_PRUEBA ? BROKER_PRUEBA.split(',') : BROKERS;
+}
+// se conecta a TODOS los servidores a la vez: el control publica en todos y el narrador escucha en todos
+function liveOk() { return LIVE.clients.some(x => x.ok); }
+function publishAll(topic, payload, opts) {
+  for (const x of LIVE.clients) if (x.ok && x.c) { try { x.c.publish(topic, payload, opts); } catch (e) {} }
 }
 function sendState() {
-  if (!LIVE.client || !LIVE.ok || LIVE.rol !== 'control') return;
-  LIVE.client.publish(topics(LIVE.sala).state,
+  if (LIVE.rol !== 'control' || !liveOk()) return;
+  publishAll(topics(LIVE.sala).state,
     JSON.stringify({t: audio.currentTime, playing: !audio.paused, ts: Date.now()}), {retain: true, qos: 0});
 }
 function sendGuion() {
-  if (!LIVE.client || !LIVE.ok || LIVE.rol !== 'control') return;
-  LIVE.client.publish(topics(LIVE.sala).guion, JSON.stringify({lines: LINES}), {retain: true, qos: 1});
+  if (LIVE.rol !== 'control' || !liveOk()) return;
+  publishAll(topics(LIVE.sala).guion, JSON.stringify({lines: LINES, ts: Date.now()}), {retain: true, qos: 1});
 }
+let guionTs = 0;
 function onLiveMessage(topic, buf) {
   if (LIVE.rol !== 'narrador') return;
   let msg;
@@ -494,60 +500,79 @@ function onLiveMessage(topic, buf) {
   const T = topics(LIVE.sala);
   if (topic === T.state) {
     if (!msg || typeof msg.t !== 'number' || !isFinite(msg.t)) return;
-    const stale = typeof msg.ts === 'number' && Date.now() - msg.ts > 5000;
-    remote = {t: msg.t, playing: !!msg.playing && !stale, at: performance.now(), seen: stale ? 0 : Date.now(), ts: msg.ts || 0};
+    const ts = typeof msg.ts === 'number' ? msg.ts : 0;
+    if (ts && ts < remote.ts) return;  // copia vieja que llegó por otro servidor
+    const stale = ts && Date.now() - ts > 5000;
+    remote = {t: msg.t, playing: !!msg.playing && !stale, at: performance.now(), seen: stale ? 0 : Date.now(), ts: ts};
   } else if (topic === T.guion) {
     if (!msg || !Array.isArray(msg.lines)) return;
+    const ts = typeof msg.ts === 'number' ? msg.ts : 0;
+    if (ts && ts <= guionTs) return;
     const ok = msg.lines.filter(L => L && typeof L.t === 'number' && typeof L.text === 'string' && typeof L.kind === 'string');
     if (!ok.length) return;
+    guionTs = ts || Date.now();
     LINES = ok.map(L => ({t: L.t, kind: L.kind, who: typeof L.who === 'string' ? L.who : null,
                           text: L.text, fx: typeof L.fx === 'string' ? L.fx : null}));
     LINES.sort((a, b) => a.t - b.t);
     buildList();
   }
 }
-function connectBroker() {
-  if (!window.mqtt || !window.mqtt.connect) { liveStatus('No se pudo cargar la conexión en vivo'); return; }
-  const list = brokerList();
-  const url = list[LIVE.bi % list.length];
-  const c = window.mqtt.connect(url, {
-    clientId: 'tp-' + Math.random().toString(16).slice(2, 10),
-    clean: true, reconnectPeriod: 0, connectTimeout: 8000, keepalive: 20,
-  });
-  LIVE.client = c;
-  liveStatus('Conectando…');
-  c.on('connect', () => {
-    if (LIVE.client !== c) return;
-    LIVE.ok = true;
-    const T = topics(LIVE.sala);
-    if (LIVE.rol === 'narrador') c.subscribe([T.state, T.guion], {qos: 1});
-    else { sendState(); sendGuion(); }
-    liveStatus((LIVE.rol === 'control' ? '📡 Controlando' : '📡 Conectado, esperando al control') + ' · sala ' + LIVE.sala, true);
-  });
-  c.on('message', onLiveMessage);
-  const fail = () => {
-    if (LIVE.client !== c) return;
-    LIVE.client = null;
-    LIVE.ok = false;
-    try { c.end(true); } catch (e) {}
-    LIVE.bi++;
-    liveStatus('Reconectando…');
-    setTimeout(() => { if (LIVE.rol && !LIVE.client) connectBroker(); }, 1500);
+function updateLiveStatus() {
+  if (!LIVE.rol) return;
+  const n = LIVE.clients.filter(x => x.ok).length;
+  if (!n) { liveStatus('Conectando… · sala ' + LIVE.sala); return; }
+  if (LIVE.rol === 'control') liveStatus('📡 Controlando · sala ' + LIVE.sala + ' · ' + n + '/' + LIVE.clients.length + ' servidores', true);
+}
+function connectOne(url) {
+  const x = {url: url, c: null, ok: false, dead: false};
+  const open = () => {
+    if (!LIVE.rol || x.dead) return;
+    let c;
+    try {
+      c = window.mqtt.connect(url, {
+        clientId: 'tp-' + Math.random().toString(16).slice(2, 10),
+        clean: true, reconnectPeriod: 0, connectTimeout: 8000, keepalive: 20,
+      });
+    } catch (e) { setTimeout(open, 4000); return; }
+    x.c = c;
+    c.on('connect', () => {
+      if (x.c !== c) return;
+      x.ok = true;
+      const T = topics(LIVE.sala);
+      if (LIVE.rol === 'narrador') c.subscribe([T.state, T.guion], {qos: 1});
+      else { sendState(); sendGuion(); }
+      updateLiveStatus();
+    });
+    c.on('message', onLiveMessage);
+    const fail = () => {
+      if (x.c !== c) return;
+      x.c = null;
+      x.ok = false;
+      try { c.end(true); } catch (e) {}
+      updateLiveStatus();
+      setTimeout(open, 3000);
+    };
+    c.on('error', fail);
+    c.on('close', fail);
   };
-  c.on('error', fail);
-  c.on('close', fail);
+  open();
+  return x;
 }
 function stopLive() {
-  const c = LIVE.client;
-  LIVE = {rol: null, sala: null, client: null, ok: false, bi: 0};
-  if (c) { try { c.end(true); } catch (e) {} }
+  for (const x of LIVE.clients) { x.dead = true; x.ok = false; if (x.c) { try { x.c.end(true); } catch (e) {} } }
+  LIVE = {rol: null, sala: null, clients: []};
   document.body.classList.remove('narrador', 'control');
   audio.muted = false;
   liveStatus('');
   history.replaceState(null, '', location.pathname);
 }
 function startLive(rol, sala) {
-  sala = cleanSala(sala) || randomSala();
+  sala = cleanSala(sala);
+  if (!sala) {
+    if (rol === 'narrador') { liveStatus('Escribe el código de sala que te pasó el control'); return false; }
+    sala = randomSala();
+  }
+  if (!window.mqtt || !window.mqtt.connect) { liveStatus('No se pudo cargar la conexión en vivo'); return false; }
   if (LIVE.rol) stopLive();
   LIVE.rol = rol;
   LIVE.sala = sala;
@@ -561,8 +586,11 @@ function startLive(rol, sala) {
     audio.muted = true;
     if (EDIT) document.getElementById('editBtn').click();
     remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
+    guionTs = 0;
   }
-  connectBroker();
+  LIVE.clients = brokerList().map(connectOne);
+  updateLiveStatus();
+  return true;
 }
 function liveTime() {
   return remote.t + (remote.playing ? (performance.now() - remote.at) / 1000 : 0);
@@ -574,7 +602,7 @@ setInterval(() => { if (LIVE.rol === 'control') sendState(); }, 1000);
 setInterval(() => {
   if (LIVE.rol !== 'narrador') return;
   draw(Math.max(0, liveTime()));
-  if (!LIVE.ok) return;
+  if (!liveOk()) { liveStatus('Conectando… · sala ' + LIVE.sala); return; }
   if (!remote.seen) liveStatus('📡 Conectado, esperando al control · sala ' + LIVE.sala, true);
   else if (Date.now() - remote.seen > 4000) liveStatus('⚠ Sin señal del control · sala ' + LIVE.sala);
   else liveStatus('📡 Siguiendo al control · sala ' + LIVE.sala + (remote.playing ? '' : ' · en pausa'), true);
@@ -585,7 +613,8 @@ function refreshNarrLink() {
   const sala = cleanSala(document.getElementById('salaIn').value);
   document.getElementById('narrLink').textContent = sala ? narrLinkFor(sala) : '(escribe un código de sala)';
 }
-document.getElementById('salaIn').value = cleanSala(localStorage.getItem('tp_sala')) || randomSala();
+document.getElementById('salaIn').value = cleanSala(localStorage.getItem('tp_sala'));
+document.getElementById('salaIn').placeholder = 'código de la sala';
 document.getElementById('liveBtn').addEventListener('click', () => {
   const panel = document.getElementById('livePanel');
   panel.hidden = !panel.hidden;
@@ -593,12 +622,12 @@ document.getElementById('liveBtn').addEventListener('click', () => {
 });
 document.getElementById('salaIn').addEventListener('input', refreshNarrLink);
 document.getElementById('asControl').addEventListener('click', () => {
-  startLive('control', document.getElementById('salaIn').value);
-  document.getElementById('livePanel').hidden = true;
+  if (!cleanSala(document.getElementById('salaIn').value)) document.getElementById('salaIn').value = randomSala();
+  if (startLive('control', document.getElementById('salaIn').value)) document.getElementById('livePanel').hidden = true;
 });
 document.getElementById('asNarr').addEventListener('click', () => {
-  startLive('narrador', document.getElementById('salaIn').value);
-  document.getElementById('livePanel').hidden = true;
+  if (startLive('narrador', document.getElementById('salaIn').value)) document.getElementById('livePanel').hidden = true;
+  else document.getElementById('salaIn').focus();
 });
 document.getElementById('liveOff').addEventListener('click', () => {
   stopLive();
