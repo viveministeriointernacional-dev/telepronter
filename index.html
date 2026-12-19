@@ -108,6 +108,20 @@ aside{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;padd
 #list .ebtns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #list .ebtns button{font-size:13px;padding:6px 10px}
 #list .big2{background:var(--gold);color:#16130a;font-weight:700}
+#livebar{font-size:14px;color:var(--dim)}
+#livebar.on{color:#7ee787;font-weight:700}
+#livebar.off{color:#ff8a8a}
+#livePanel{width:100%;margin-top:6px}
+#livePanel label{margin:8px 0}
+#livePanel input{background:#101018;color:var(--txt);border:1px solid #333;border-radius:6px;padding:6px;font-size:15px}
+#livePanel .livebtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#livePanel .big2{background:var(--gold);color:#16130a;font-weight:700}
+#narrLink{word-break:break-all;color:var(--txt)}
+body.narrador #playBtn,body.narrador #restartBtn,body.narrador #backBtn,body.narrador #fwdBtn,
+body.narrador #prevBtn,body.narrador #nextBtn,body.narrador #editBtn,body.narrador #board,
+body.narrador #board+.hint{display:none!important}
+body.narrador #bar{pointer-events:none}
+@media(max-width:900px){#livebar{grid-column:1/-1}#livePanel{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -120,6 +134,8 @@ aside{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;padd
   <button id="prevBtn" title="Línea anterior (tecla P)">◀ Línea</button>
   <button id="nextBtn" title="Siguiente línea (tecla N)">Línea ▶</button>
   <button id="editBtn" title="Editar el guion">✎ Editar guion</button>
+  <button id="liveBtn" title="Sincronizar con otros dispositivos">📡 En vivo</button>
+  <span id="livebar"></span>
   <button id="backBtn" title="Atrás 5 s">−5 s</button>
   <button id="fwdBtn" title="Adelante 5 s">+5 s</button>
   <span id="time">0:00 / 16:15</span>
@@ -127,6 +143,15 @@ aside{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;padd
   <label>Letra <input type="range" id="fsz" min="20" max="110" value="56"></label>
   <button id="fsBtn" title="Pantalla completa">⛶ Pantalla completa</button>
   <div id="err"></div>
+  <div id="livePanel" class="panel" hidden>
+    <h2>Sincronización en vivo</h2>
+    <p class="hint">El control (PC) maneja la obra y suena el audio. Los narradores solo ven el guion moverse en vivo, sin audio.</p>
+    <label>Código de sala <input id="salaIn" value="" maxlength="40"></label>
+    <div class="livebtns"><button id="asControl" class="big2">Soy el control (PC)</button>
+    <button id="asNarr">Soy narrador</button>
+    <button id="liveOff">Salir del modo en vivo</button></div>
+    <p class="hint">Link para los narradores: <span id="narrLink"></span> <button id="copyLink">Copiar link</button></p>
+  </div>
 </header>
 
 <main>
@@ -145,6 +170,7 @@ aside{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;padd
   <aside class="panel" id="list"></aside>
 </main>
 
+<script src="vendor/mqtt.min.js"></script>
 <script>
 let LINES = [{"t": 0, "kind": "act", "who": null, "text": "Oración inicial. Dirige Katherine, Mariana Narváez o Mariana Macías. Los niños repiten frase por frase. Santi y Valery se ubican a los lados del escenario.", "fx": "VILLANCICO suave"}, {"t": 30, "kind": "act", "who": null, "text": "Música suave de noche. José está dormido en el piso, a un lado del escenario. María está sentada cerca.", "fx": "PISTA 1 · noche"}, {"t": 33.5, "kind": "S", "who": "Santi", "text": "¡Buenas noches, niños! Hoy no les vamos a contar una historia… ¡ustedes van a viajar con nosotros!", "fx": null}, {"t": 46.3, "kind": "V", "who": "Valery", "text": "Esta es la historia de José y María. Una noche, mientras José dormía…", "fx": null}, {"t": 57.5, "kind": "act", "who": null, "text": "Entra el ángel despacio y se para junto a José. Sube un poco la música.", "fx": "FX campanita"}, {"t": 61.0, "kind": "actor", "who": "Ángel", "text": "José, no tengas miedo. María va a tener un bebé que viene de Dios. Se va a llamar Jesús, y va a salvar a su pueblo.", "fx": null}, {"t": 72.4, "kind": "act", "who": null, "text": "El ángel sale. José se despierta asustado, mira a todos lados y luego sonríe.", "fx": "FX despertar"}, {"t": 75.9, "kind": "S", "who": "Santi", "text": "Y José, aunque no entendía todo, hizo lo que Dios le dijo. ¡Eso es fe!", "fx": null}, {"t": 87.9, "kind": "act", "who": null, "text": "Entra el burrito cargando la caja NO ABRIR en la espalda. Hace payasadas: se cae, se levanta, se sacude.", "fx": "FX boing"}, {"t": 91.4, "kind": "V", "who": "Valery", "text": "Dios les hizo una promesa muy grande. Esta caja es esa promesa. Todavía no se puede abrir… pero la vamos a llevar todo el camino.", "fx": null}, {"t": 107.4, "kind": "S", "who": "Santi", "text": "Les voy a enseñar dos señas. Brazos arriba: pueden gritar. Puño cerrado: silencio. Ahora, cuando yo diga \"¿Ustedes confían?\", ustedes gritan bien duro. ¿Listos? ¿Ustedes confían?", "fx": null}, {"t": 123.8, "kind": "kids", "who": "Niños", "text": "¡CONFÍO!", "fx": null}, {"t": 125.8, "kind": "kids", "who": "Niños", "text": "¡CONFÍO!", "fx": null}, {"t": 127.8, "kind": "act", "who": null, "text": "Repetir 2 o 3 veces, cada vez más duro. Luego puño cerrado para bajar el ruido.", "fx": null}, {"t": 167.7, "kind": "act", "who": null, "text": "Puño cerrado: silencio.", "fx": "FX silencio"}, {"t": 171.2, "kind": "bib", "who": null, "text": "Mateo 1:20-21 y 24 — «Y pensando él en esto, he aquí el ángel del Señor le aparece en sueños, diciendo: José, hijo de David, no temas de recibir a María tu mujer, porque lo que en ella es engendrado, del Espíritu Santo es. Y parirá un hijo, y llamarás su nombre JESÚS, porque él salvará a su pueblo de sus pecados. […] Y despertando José del sueño, hizo como el ángel del Señor le había mandado, y recibió a su mujer.»", "fx": null}, {"t": 210, "kind": "act", "who": null, "text": "Camino. María, José y el burrito caminan despacio por el escenario. Sin música: solo pasos.", "fx": null}, {"t": 239.3, "kind": "V", "who": "Valery", "text": "El rey mandó que todos fueran a su pueblo a registrarse. Y José y María tuvieron que caminar muchísimo hasta Belén.", "fx": null}, {"t": 253.7, "kind": "S", "who": "Santi", "text": "Pero María ya estaba a punto de tener a su bebé… y necesitaban un lugar para dormir.", "fx": null}, {"t": 266.5, "kind": "V", "who": "Valery", "text": "Les voy a enseñar el segundo grito. Cuando alguien diga \"¡No hay cupo!\", ustedes responden \"¡PERO DIOS TIENE UN PLAN!\". ¡Practiquemos!", "fx": null}, {"t": 280.9, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 283.9, "kind": "act", "who": null, "text": "Puerta 1. José toca la puerta. Toc, toc, toc.", "fx": "FX toc"}, {"t": 287.4, "kind": "actor", "who": "Posadero 1", "text": "¿Quién es a esta hora? ¡NO HAY CUPO!", "fx": "FX portazo"}, {"t": 291.6, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 294.6, "kind": "act", "who": null, "text": "El burrito se asusta y se esconde detrás de María.", "fx": "FX rebuzno"}, {"t": 298.1, "kind": "act", "who": null, "text": "Puerta 2. José toca otra vez.", "fx": "FX toc"}, {"t": 301.6, "kind": "actor", "who": "Posadero 2", "text": "Déjeme reviso… mmm… ¡NO HAY CUPO!", "fx": "FX portazo"}, {"t": 305.0, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 308.0, "kind": "act", "who": null, "text": "María se sienta cansada. El burrito se acuesta en el piso.", "fx": null}, {"t": 337.3, "kind": "S", "who": "Santi", "text": "¿Ustedes creen que José se rindió?", "fx": null}, {"t": 345.7, "kind": "kids", "who": "Niños", "text": "¡Nooo!", "fx": null}, {"t": 347.7, "kind": "act", "who": null, "text": "Puerta 3. José toca la última puerta.", "fx": "FX toc"}, {"t": 351.2, "kind": "actor", "who": "Posadero 3", "text": "Lo siento mucho… ¡NO HAY CUPO! Pero allá atrás tengo un lugar donde duermen los animales…", "fx": null}, {"t": 358.6, "kind": "kids", "who": "Niños", "text": "¡PERO DIOS TIENE UN PLAN!", "fx": null}, {"t": 361.6, "kind": "bib", "who": null, "text": "Lucas 2:1-7 — «Y aconteció en aquellos días que salió edicto de parte de Augusto César, que toda la tierra fuese empadronada. Este empadronamiento primero fue hecho siendo Cirenio gobernador de la Siria. E iban todos para ser empadronados, cada uno a su ciudad. Y subió José de Galilea, de la ciudad de Nazaret, a Judea, a la ciudad de David, que se llama Bethlehem, por cuanto era de la casa y familia de David; para ser empadronado con María su mujer, desposada con él, la cual estaba en cinta. Y aconteció que estando ellos allí, se cumplieron los días en que ella había de parir. Y parió a su hijo primogénito, y le envolvió en pañales, y acostóle en un pesebre, porque no había lugar para ellos en el mesón.»", "fx": null}, {"t": 420, "kind": "act", "who": null, "text": "Si se puede, bajar un poco las luces. Logística arma el caminito con cojines y conos mientras Valery habla.", "fx": null}, {"t": 449.55, "kind": "V", "who": "Valery", "text": "Ya era de noche. No se veía nada. Y la ciudad estaba llena de ruido… ¡Necesitamos un ayudante de José que los lleve hasta el lugar de los animales!", "fx": null}, {"t": 467.15, "kind": "act", "who": null, "text": "Santi trae al primer niño escogido, le pone la venda y lo ubica al inicio del camino. Va cerca de él para que no se golpee.", "fx": null}, {"t": 496.7, "kind": "S", "who": "Santi", "text": "Tú vas a escuchar la voz de este servidor, que te va a guiar. Y ustedes, niños, van a ser el ruido de la ciudad: ¡pueden gritarle lo que quieran para confundirlo!", "fx": null}, {"t": 515.5, "kind": "act", "who": null, "text": "RONDA 1. El servidor guía al niño. Los niños gritan \"¡derecha!\", \"¡corre!\", \"¡para!\".", "fx": null}, {"t": 545.05, "kind": "act", "who": null, "text": "Si el niño se pierde: Santi levanta el puño cerrado. Silencio. Le quitan la venda y le aplauden.", "fx": "FX silencio"}, {"t": 548.55, "kind": "V", "who": "Valery", "text": "¡Uy, qué difícil! Había demasiado ruido. Probemos con otro ayudante.", "fx": null}, {"t": 558.55, "kind": "act", "who": null, "text": "Valery trae al segundo niño y lo venda. Su papá o mamá se para al final del camino, junto al pesebre.", "fx": null}, {"t": 588.1, "kind": "V", "who": "Valery", "text": "Esta vez te va a guiar una voz que tú conoces muy bien.", "fx": null}, {"t": 599.3, "kind": "act", "who": null, "text": "RONDA 2. Mismo ruido. El papá llama por su nombre: \"Ven, hijo, sigue mi voz\".", "fx": null}, {"t": 628.85, "kind": "act", "who": null, "text": "El niño llega hasta su papá. Se abrazan. Aplausos.", "fx": null}, {"t": 658.4, "kind": "S", "who": "Santi", "text": "¿Por qué lo logró? ¡Porque conoce la voz de su papá! Así es con Dios: entre más lo conocemos, más fácil escuchamos su voz en medio del ruido. Así como José escuchó al ángel.", "fx": null}, {"t": 678.0, "kind": "bib", "who": null, "text": "Juan 10:27 — «Mis ovejas oyen mi voz, y yo las conozco, y me siguen.»", "fx": null}, {"t": 690, "kind": "act", "who": null, "text": "Música tierna, de Navidad. José, María y el burrito llegan al pesebre guiados por el niño de la ronda 2.", "fx": "CANCIÓN · pesebre"}, {"t": 705, "kind": "act", "who": null, "text": "Redoble. El burrito se quita la caja de la espalda y la pone frente al pesebre.", "fx": "FX redoble"}, {"t": 720.5, "kind": "act", "who": null, "text": "Santi y Valery abren la caja juntos y sacan una cajita de frijol para mostrarla.", "fx": "FX destello"}, {"t": 724.0, "kind": "S", "who": "Santi", "text": "¿Se acuerdan de la promesa que cargamos todo el camino? ¡Ya llegamos! ¿La abrimos?", "fx": null}, {"t": 766.58, "kind": "kids", "who": "Niños", "text": "¡SÍÍÍ!", "fx": null}, {"t": 799.55, "kind": "V", "who": "Valery", "text": "José y María no veían la promesa, pero confiaron… y la promesa llegó: ¡Jesús! Hoy Dios también tiene una promesa para ustedes.", "fx": null}, {"t": 845.33, "kind": "S", "who": "Santi", "text": "Cada uno se va a llevar un frijolito. Llévenlo a la casa y siémbrenlo. Mientras crece, acuérdense: mi fe es pequeña, pero crece.", "fx": null}, {"t": 891.5, "kind": "act", "who": null, "text": "Las chicas de logística reparten las cajitas por filas, con canastas, al mismo tiempo. Máximo 2 minutos.", "fx": "CANCIÓN · reparto"}, {"t": 895, "kind": "bib", "who": null, "text": "Mateo 17:20 — «Y Jesús les dijo: Por vuestra incredulidad; porque de cierto os digo, que si tuviereis fe como un grano de mostaza, diréis a este monte: Pásate de aquí allá: y se pasará: y nada os será imposible.»", "fx": null}, {"t": 917.0, "kind": "S", "who": "Santi", "text": "La fe es confiar en Dios aunque no lo veas. ¿Ustedes confían?", "fx": null}, {"t": 927.8, "kind": "kids", "who": "Niños", "text": "¡CONFÍO!", "fx": null}, {"t": 929.8, "kind": "V", "who": "Valery", "text": "José y María escucharon \"no hay cupo\", pero siguieron confiando. Ustedes también pueden confiar en Dios, aunque tengan miedo o no entiendan.", "fx": null}, {"t": 944.6, "kind": "act", "who": null, "text": "Katherine, Mariana Narváez o Mariana Macías hace la oración final.", "fx": null}, {"t": 971.5, "kind": "act", "who": null, "text": "Paso al refrigerio. Villancico de fondo.", "fx": "CANCIÓN · refrigerio"}];
 const SAVED = localStorage.getItem('novena_guion_v1');
@@ -238,6 +264,7 @@ function loop() {
   if (!audio.paused && !audio.ended) requestAnimationFrame(loop);
 }
 function togglePlay() {
+  if (window.LIVE && LIVE.rol === 'narrador') return;
   if (audio.paused) {
     audio.play().then(() => { document.getElementById('err').textContent = ''; loop(); })
       .catch(() => { document.getElementById('err').textContent = 'No se pudo reproducir el audio. Revisa que el archivo de la pista cargó (novena_master.mp3).'; });
@@ -246,6 +273,7 @@ function togglePlay() {
   }
 }
 function seek(t) {
+  if (window.LIVE && LIVE.rol === 'narrador') return;
   audio.currentTime = Math.max(0, Math.min(dur() - 0.1, t));
   draw(audio.currentTime);
 }
@@ -287,6 +315,7 @@ function buildList() {
 function saveGuion() {
   LINES.sort((a, b) => a.t - b.t);
   localStorage.setItem('novena_guion_v1', JSON.stringify(LINES));
+  sendGuion();
   buildList();
   document.getElementById('err').textContent = 'Guion guardado en este navegador.';
 }
@@ -417,6 +446,174 @@ audio.addEventListener('error', () => {
 });
 audio.addEventListener('ended', () => draw(audio.currentTime));
 draw(0);
+
+// ---------- Sincronización en vivo (MQTT público: sin cuentas ni claves) ----------
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
+const TOPIC_BASE = 'vive-telepronter/v1/';
+var LIVE = {rol: null, sala: null, client: null, ok: false, bi: 0};
+let remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
+
+function liveStatus(txt, good) {
+  const el = document.getElementById('livebar');
+  el.textContent = txt;
+  el.className = good ? 'on' : (txt ? 'off' : '');
+}
+function randomSala() {
+  const c = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = 'novena-';
+  const r = crypto.getRandomValues(new Uint8Array(6));
+  for (const x of r) s += c[x % c.length];
+  return s;
+}
+function cleanSala(v) {
+  return String(v || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+}
+function narrLinkFor(sala) {
+  return location.origin + location.pathname + '?rol=narrador&sala=' + encodeURIComponent(sala);
+}
+function topics(sala) {
+  return {state: TOPIC_BASE + sala + '/state', guion: TOPIC_BASE + sala + '/guion'};
+}
+const BROKER_PRUEBA = new URLSearchParams(location.search).get('broker');  // solo para pruebas
+function brokerList() {
+  return BROKER_PRUEBA ? [BROKER_PRUEBA] : BROKERS;
+}
+function sendState() {
+  if (!LIVE.client || !LIVE.ok || LIVE.rol !== 'control') return;
+  LIVE.client.publish(topics(LIVE.sala).state,
+    JSON.stringify({t: audio.currentTime, playing: !audio.paused, ts: Date.now()}), {retain: true, qos: 0});
+}
+function sendGuion() {
+  if (!LIVE.client || !LIVE.ok || LIVE.rol !== 'control') return;
+  LIVE.client.publish(topics(LIVE.sala).guion, JSON.stringify({lines: LINES}), {retain: true, qos: 1});
+}
+function onLiveMessage(topic, buf) {
+  if (LIVE.rol !== 'narrador') return;
+  let msg;
+  try { msg = JSON.parse(buf.toString()); } catch (e) { return; }
+  const T = topics(LIVE.sala);
+  if (topic === T.state) {
+    if (!msg || typeof msg.t !== 'number' || !isFinite(msg.t)) return;
+    const stale = typeof msg.ts === 'number' && Date.now() - msg.ts > 5000;
+    remote = {t: msg.t, playing: !!msg.playing && !stale, at: performance.now(), seen: stale ? 0 : Date.now(), ts: msg.ts || 0};
+  } else if (topic === T.guion) {
+    if (!msg || !Array.isArray(msg.lines)) return;
+    const ok = msg.lines.filter(L => L && typeof L.t === 'number' && typeof L.text === 'string' && typeof L.kind === 'string');
+    if (!ok.length) return;
+    LINES = ok.map(L => ({t: L.t, kind: L.kind, who: typeof L.who === 'string' ? L.who : null,
+                          text: L.text, fx: typeof L.fx === 'string' ? L.fx : null}));
+    LINES.sort((a, b) => a.t - b.t);
+    buildList();
+  }
+}
+function connectBroker() {
+  if (!window.mqtt || !window.mqtt.connect) { liveStatus('No se pudo cargar la conexión en vivo'); return; }
+  const list = brokerList();
+  const url = list[LIVE.bi % list.length];
+  const c = window.mqtt.connect(url, {
+    clientId: 'tp-' + Math.random().toString(16).slice(2, 10),
+    clean: true, reconnectPeriod: 0, connectTimeout: 8000, keepalive: 20,
+  });
+  LIVE.client = c;
+  liveStatus('Conectando…');
+  c.on('connect', () => {
+    if (LIVE.client !== c) return;
+    LIVE.ok = true;
+    const T = topics(LIVE.sala);
+    if (LIVE.rol === 'narrador') c.subscribe([T.state, T.guion], {qos: 1});
+    else { sendState(); sendGuion(); }
+    liveStatus((LIVE.rol === 'control' ? '📡 Controlando' : '📡 Conectado, esperando al control') + ' · sala ' + LIVE.sala, true);
+  });
+  c.on('message', onLiveMessage);
+  const fail = () => {
+    if (LIVE.client !== c) return;
+    LIVE.client = null;
+    LIVE.ok = false;
+    try { c.end(true); } catch (e) {}
+    LIVE.bi++;
+    liveStatus('Reconectando…');
+    setTimeout(() => { if (LIVE.rol && !LIVE.client) connectBroker(); }, 1500);
+  };
+  c.on('error', fail);
+  c.on('close', fail);
+}
+function stopLive() {
+  const c = LIVE.client;
+  LIVE = {rol: null, sala: null, client: null, ok: false, bi: 0};
+  if (c) { try { c.end(true); } catch (e) {} }
+  document.body.classList.remove('narrador', 'control');
+  audio.muted = false;
+  liveStatus('');
+  history.replaceState(null, '', location.pathname);
+}
+function startLive(rol, sala) {
+  sala = cleanSala(sala) || randomSala();
+  if (LIVE.rol) stopLive();
+  LIVE.rol = rol;
+  LIVE.sala = sala;
+  localStorage.setItem('tp_sala', sala);
+  document.getElementById('salaIn').value = sala;
+  document.body.classList.toggle('narrador', rol === 'narrador');
+  document.body.classList.toggle('control', rol === 'control');
+  history.replaceState(null, '', location.pathname + '?rol=' + rol + '&sala=' + encodeURIComponent(sala));
+  if (rol === 'narrador') {
+    audio.pause();
+    audio.muted = true;
+    if (EDIT) document.getElementById('editBtn').click();
+    remote = {t: 0, playing: false, at: performance.now(), seen: 0, ts: 0};
+  }
+  connectBroker();
+}
+function liveTime() {
+  return remote.t + (remote.playing ? (performance.now() - remote.at) / 1000 : 0);
+}
+// el control avisa cada segundo y en cada cambio
+setInterval(() => { if (LIVE.rol === 'control') sendState(); }, 1000);
+['play', 'pause', 'seeked', 'ended'].forEach(ev => audio.addEventListener(ev, sendState));
+// los narradores dibujan con el tiempo del control
+setInterval(() => {
+  if (LIVE.rol !== 'narrador') return;
+  draw(Math.max(0, liveTime()));
+  if (!LIVE.ok) return;
+  if (!remote.seen) liveStatus('📡 Conectado, esperando al control · sala ' + LIVE.sala, true);
+  else if (Date.now() - remote.seen > 4000) liveStatus('⚠ Sin señal del control · sala ' + LIVE.sala);
+  else liveStatus('📡 Siguiendo al control · sala ' + LIVE.sala + (remote.playing ? '' : ' · en pausa'), true);
+}, 200);
+
+// panel "En vivo"
+function refreshNarrLink() {
+  const sala = cleanSala(document.getElementById('salaIn').value);
+  document.getElementById('narrLink').textContent = sala ? narrLinkFor(sala) : '(escribe un código de sala)';
+}
+document.getElementById('salaIn').value = cleanSala(localStorage.getItem('tp_sala')) || randomSala();
+document.getElementById('liveBtn').addEventListener('click', () => {
+  const panel = document.getElementById('livePanel');
+  panel.hidden = !panel.hidden;
+  refreshNarrLink();
+});
+document.getElementById('salaIn').addEventListener('input', refreshNarrLink);
+document.getElementById('asControl').addEventListener('click', () => {
+  startLive('control', document.getElementById('salaIn').value);
+  document.getElementById('livePanel').hidden = true;
+});
+document.getElementById('asNarr').addEventListener('click', () => {
+  startLive('narrador', document.getElementById('salaIn').value);
+  document.getElementById('livePanel').hidden = true;
+});
+document.getElementById('liveOff').addEventListener('click', () => {
+  stopLive();
+  document.getElementById('livePanel').hidden = true;
+});
+document.getElementById('copyLink').addEventListener('click', () => {
+  const txt = document.getElementById('narrLink').textContent;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => liveStatus('Link copiado')).catch(() => {});
+});
+// abrir directo con ?rol=narrador&sala=... o ?rol=control&sala=...
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const rol = qs.get('rol');
+  if ((rol === 'narrador' || rol === 'control') && cleanSala(qs.get('sala'))) startLive(rol, qs.get('sala'));
+})();
 </script>
 </body>
 </html>
